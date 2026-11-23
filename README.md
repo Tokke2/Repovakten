@@ -6,9 +6,9 @@ på den här datorn, inte på något webbhotell.
 
 > **Status: v0.0.1 – första releasen.** Katalog, synk, spärrar, releaseurval,
 > SHA-256-filjämförelse, installation med backup och svenskt Qt-gränssnitt
-> (PySide6) är implementerade och testade (228 tester). Releasen uppdateras
+> (PySide6) är implementerade och testade (230 tester). Releasen uppdateras
 > automatiskt vid ny kod på branchen – versionsnumret höjs först när
-> användaren säger till. Se [IDEER.md](IDEER.md) för 25 förslag som gör
+> användaren säger till. Se [IDEER.md](IDEER.md) för 50 förslag som gör
 > Repovakten bättre än konkurrenterna.
 
 Namnet **Repovakten** valdes före Applotsen, Releasekollen, Paketvakten och
@@ -41,7 +41,7 @@ portabla ZIP:en startar `Repovakten.bat` / `./repovakten.sh` som förut
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -e ".[dev]"   # eller: uv pip install -e ".[dev]"
-.venv/bin/python -m pytest          # 228 tester
+.venv/bin/python -m pytest          # 230 tester
 ```
 
 ## Så fungerar det
@@ -107,7 +107,10 @@ python3 -m venv .venv
     fallback-kedja, ikoner i knappar och menyer (Qt:s standardikoner följer
     tema och plattform – inga bildfiler), rundade kort, luftigare layout
     och ett fönster som fyller skärmbredden, anpassar sig efter skärmens
-    storlek och kommer ihåg sitt läge mellan starter.
+    storlek och kommer ihåg sitt läge mellan starter. **Skarp rendering**
+    på skalade och högupplösta skärmar (DPI-medvetet, ikoner i flera
+    upplösningar) och alla dialoger anpassas efter skärmen så de alltid
+    syns helt.
 
 ## Säkerhet och garantier
 
@@ -181,7 +184,7 @@ src/repovakten/
                    (filrapport, paketval, donation), bakgrundsarbetare,
                    tema (QSS, ljust/mörkt) och ikoner utan bildfiler
                    (synk/nedladdning/installation), svenska statustexter
-tests/             228 tester (fejkad GitHub-transport, inga nätverksanrop)
+tests/             230 tester (fejkad GitHub-transport, inga nätverksanrop)
 ```
 
 ## Kända begränsningar och nästa steg

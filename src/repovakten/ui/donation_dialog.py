@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
 
 from .. import donation
 from ..errors import RepovaktenError
+from .theme import fit_to_screen
 
 # Tyst zon runt QR-koden (QR-standarden kräver minst 4 moduler).
 _QR_QUIET = 4
@@ -96,7 +97,10 @@ class DonationDialog(QDialog):
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self.setWindowTitle("Stöd Repovakten")
-        self.setMinimumSize(700, 560)
+        # Anpassa efter skärmen – QR och knappar ska synas helt även på små skärmar.
+        available = self.screen().availableGeometry()
+        width, height = fit_to_screen(700, 560, available.width(), available.height())
+        self.setMinimumSize(width, height)
         self._amount = donation.DEFAULT_AMOUNT
         self._chip_buttons: list[tuple[QPushButton, int]] = []
         self._build_ui()

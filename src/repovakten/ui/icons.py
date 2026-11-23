@@ -35,12 +35,13 @@ def icon(widget, name: str) -> QIcon:
     return widget.style().standardIcon(pixmap)
 
 
-def app_icon() -> QIcon:
-    """Fönsterikonen: rundad ruta i accentfärg med vit sköld/check."""
-    pixmap = QPixmap(64, 64)
+def _paint_icon(size: int) -> QPixmap:
+    """Mala fönsterikonen i given storlek (64-pixelsgrid som skalas)."""
+    pixmap = QPixmap(size, size)
     pixmap.fill(Qt.GlobalColor.transparent)
     painter = QPainter(pixmap)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.scale(size / 64.0, size / 64.0)
 
     # Bakgrund: rundad ruta i accentfärg.
     painter.setPen(Qt.PenStyle.NoPen)
@@ -61,10 +62,24 @@ def app_icon() -> QIcon:
     painter.drawPath(shield)
 
     # Check-mark i skölden.
-    pen = QPen(QColor("#ffffff"), 4.5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
+    pen = QPen(
+        QColor("#ffffff"),
+        4.5,
+        Qt.PenStyle.SolidLine,
+        Qt.PenCapStyle.RoundCap,
+        Qt.PenJoinStyle.RoundJoin,
+    )
     painter.setPen(pen)
     painter.drawLine(QPointF(23, 33), QPointF(30, 40))
     painter.drawLine(QPointF(30, 40), QPointF(42, 25))
 
     painter.end()
-    return QIcon(pixmap)
+    return pixmap
+
+
+def app_icon() -> QIcon:
+    """Fönsterikonen i flera upplösningar – skarp på alla skärmar och DPI-lägen."""
+    icon = QIcon()
+    for size in (16, 24, 32, 48, 64, 128, 256):
+        icon.addPixmap(_paint_icon(size))
+    return icon

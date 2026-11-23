@@ -6,6 +6,30 @@ import sys
 from . import __version__
 
 
+def _enable_crisp_dpi() -> None:
+    """Skarp rendering på skalade och högupplösta skärmar (Windows).
+
+    Utan per-monitor-DPI-medvetenhet kan Windows bitmapsträcka fönstret,
+    vilket ger grumlig text och kanter. Qt ordnar detta själv – men bara om
+    ingen annan hunnit först, så vi gör det uttryckligen innan fönstret
+    skapas.
+    """
+    if not sys.platform.startswith("win"):
+        return
+    try:
+        import ctypes
+
+        # DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
+        ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
+    except Exception:
+        try:
+            import ctypes
+
+            ctypes.windll.shcore.SetProcessDpiAwareness(2)  # PER_MONITOR_AWARE
+        except Exception:
+            pass  # äldre Windows – systemets DPI-användning duger
+
+
 def _install_qt_log_handler() -> None:
     """Skicka Qt:s egna meddelanden (varningar/fel) till apploggen med felkod."""
     from PySide6.QtCore import QtMsgType, qInstallMessageHandler
@@ -40,13 +64,19 @@ def main(argv: list[str] | None = None, *, start_minimized: bool = False) -> int
         return 2
 
     _install_qt_log_handler()
-    from PySide6.QtGui import QFont
+    _enable_crisp_dpi()
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QFont, QGuiApplication
 
     from .platforminfo import current_os
     from .store import Store
     from .ui import MainWindow, icons
     from .ui.theme import build_stylesheet, font_families
 
+    # Bråkdelsskalning (125 %, 150 %) ska inte rundas och sträckas ut.
+    QGuiApplication.setHighDpiScaleFactorRoundingPolicy(
+        Qt.HighDpiScaleFactorRoundingPolicy.PassThrough
+    )
     app = QApplication(argv if argv is not None else sys.argv)
     app.setApplicationName("Repovakten")
     app.setApplicationVersion(__version__)

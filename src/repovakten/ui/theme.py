@@ -74,6 +74,17 @@ def default_window_size(screen_w: int, screen_h: int) -> tuple[int, int]:
     return width, height
 
 
+def fit_to_screen(width: int, height: int, screen_w: int, screen_h: int) -> tuple[int, int]:
+    """Anpassa en önskad storlek (t.ex. en dialog) till skärmen.
+
+    Storleken behålls när det finns plats – annars krymps den så att
+    fönstret alltid syns helt, även på små eller ovanligt formade skärmar.
+    """
+    fitted_w = min(width, screen_w - 40)
+    fitted_h = min(height, screen_h - 80)
+    return max(fitted_w, 320), max(fitted_h, 240)
+
+
 _SHEET = Template("""
 /* ---------- grund ---------- */
 QMainWindow, QDialog {

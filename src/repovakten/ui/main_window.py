@@ -134,7 +134,7 @@ class MainWindow(QMainWindow):
         self._table.setAlternatingRowColors(True)
         self._table.setShowGrid(False)
         self._table.itemSelectionChanged.connect(self._update_action_buttons)
-        layout.addWidget(self._table)
+        layout.addWidget(self._table, 1)  # tabellen får allt extra utrymme
 
         actions = QHBoxLayout()
         actions.setSpacing(8)
@@ -258,6 +258,10 @@ class MainWindow(QMainWindow):
             return
         width, height = default_window_size(available.width(), available.height())
         self.resize(width, height)
+        # Centrera på skärmen när inget sparat läge finns.
+        frame = self.frameGeometry()
+        frame.moveCenter(available.center())
+        self.move(frame.topLeft())
 
     def closeEvent(self, event) -> None:
         """Kom ihåg fönstrets läge och storlek till nästa start."""

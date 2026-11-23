@@ -15,6 +15,14 @@ from PySide6.QtWidgets import (
 from ..catalog import CatalogRow
 from ..compare import FileReport
 from ..releases import AssetSuggestion, describe_asset
+from . import icons
+from .theme import fit_to_screen
+
+
+def _fit_dialog(dialog, width: int, height: int) -> None:
+    """Storleksätt dialogen efter skärmen – syns alltid helt."""
+    available = dialog.screen().availableGeometry()
+    dialog.resize(*fit_to_screen(width, height, available.width(), available.height()))
 
 
 class AssetPickerDialog(QDialog):
@@ -44,11 +52,13 @@ class AssetPickerDialog(QDialog):
 
         buttons = QDialogButtonBox(QDialogButtonBox.Cancel | QDialogButtonBox.Ok, self)
         buttons.button(QDialogButtonBox.Ok).setText("Använd det här paketet")
+        buttons.button(QDialogButtonBox.Ok).setIcon(icons.icon(self, "installera"))
         buttons.button(QDialogButtonBox.Cancel).setText("Avbryt")
+        buttons.button(QDialogButtonBox.Cancel).setIcon(icons.icon(self, "avsluta"))
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
-        self.resize(560, 320)
+        _fit_dialog(self, 560, 320)
 
     def chosen(self) -> AssetSuggestion | None:
         row = self._list.currentRow()
@@ -93,15 +103,17 @@ class FileReportDialog(QDialog):
 
         buttons = QDialogButtonBox(self)
         close_button = buttons.addButton("Stäng (installera inte)", QDialogButtonBox.RejectRole)
+        close_button.setIcon(icons.icon(self, "avsluta"))
         action_label = f"Uppdatera till {tag}" if is_update else f"Installera {tag}"
         install_button = buttons.addButton(action_label, QDialogButtonBox.AcceptRole)
+        install_button.setIcon(icons.icon(self, "uppdatera" if is_update else "installera"))
         install_button.setDefault(True)
         buttons.accepted.connect(self._accept_install)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
         self._install_button = install_button
         self._close_button = close_button
-        self.resize(640, 480)
+        _fit_dialog(self, 640, 480)
 
     def _accept_install(self) -> None:
         self._do_install = True
@@ -144,12 +156,14 @@ class AppUpdatesDialog(QDialog):
 
         buttons = QDialogButtonBox(self)
         update_button = buttons.addButton("Uppdatera vald app", QDialogButtonBox.AcceptRole)
+        update_button.setIcon(icons.icon(self, "uppdatera"))
         update_button.setDefault(True)
-        buttons.addButton("Stäng", QDialogButtonBox.RejectRole)
+        close_button = buttons.addButton("Stäng", QDialogButtonBox.RejectRole)
+        close_button.setIcon(icons.icon(self, "avsluta"))
         buttons.accepted.connect(self._accept_choice)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
-        self.resize(560, 340)
+        _fit_dialog(self, 560, 340)
 
     def _accept_choice(self) -> None:
         row = self._list.currentRow()

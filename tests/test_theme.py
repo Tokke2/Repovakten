@@ -12,6 +12,7 @@ from repovakten.ui.theme import (
     THEMES,
     build_stylesheet,
     default_window_size,
+    fit_to_screen,
     font_families,
 )
 
@@ -84,6 +85,15 @@ def test_typsnittskedjor_slutar_i_sans_serif():
 )
 def test_fonsterstorlek_foljer_skarmen(skarm, forvantat):
     assert default_window_size(*skarm) == forvantat
+
+
+def test_fit_to_screen_behaller_storlek_nar_det_finns_plats():
+    assert fit_to_screen(560, 320, 1920, 1080) == (560, 320)
+
+
+def test_fit_to_screen_krymper_vid_behov():
+    assert fit_to_screen(700, 560, 800, 480) == (700, 400)  # aldrig utanför skärmen
+    assert fit_to_screen(1200, 900, 1024, 600) == (984, 520)
 
 
 # --------------------------------------------------------------- inställningar
