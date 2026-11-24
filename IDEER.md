@@ -378,3 +378,180 @@ Börja med det som ger trygghet direkt (**26, 27, 30, 49**) och det som syns
 i katalogen (**34, 41, 42**), därefter vardagsflödena (**36, 39, 45**), och
 sist de stora lyften (**37, 46, 48**). Precis som i del 1 är varje förslag
 oberoende och kan levereras för sig.
+
+---
+
+# Del 3 – 25 nya förslag: prestanda, resurser och vardagsflöden
+
+Användare efterfrågar tre saker om och om igen: att det ska vara **snabbt**,
+att det ska vara **snällt mot datorn** (minne, batteri) och att det ska gå
+att **lita på**. Här är 25 förslag som konkurrenterna saknar – eller gömt
+bakom kommandorader. Samma format: **vad**, **varför**, **insats**.
+
+## Prestanda & resurser
+
+### 51. Inkrementell synk (ETag/304)
+Spara GitHubs ETag per konto och skicka `If-None-Match` vid nästa synk –
+"inget nytt" svarar med en tom 304 i stället för hela listan.
+**Varför:** Snabbare synk, mindre data och API-kvot som räcker 10× längre.
+Winget/Scoop hämtar om allt vid varje körning. **Insats: S** (i `github.py`).
+
+### 52. Energisnålt läge
+Vid låg batterinivå eller datorn i viloläge: minska synkfrekensen
+automatiskt och skjut upp stora nedladdningar tills strömmen är tillbaka.
+**Varför:** "Varför dränerar appen batteriet?" är en återkommande klagomålstråd
+om bakgrundsuppdaterare. Ingen konkurrent bryr sig. **Insats: S**.
+
+### 53. Lat katalogdata
+Håll bara lätt metadata i minnet – release-detaljer, filhistorik och
+manifest laddas först när du tittar på appen.
+**Varför:** Med 200+ bevakade repon sväller minnet i varje konkurrent.
+Användare med gamla datorer märker det direkt. **Insats: M**.
+
+### 54. Starttid under en sekund
+Mät och garantera starttiden: lat ladda QR, ikoner och statistik tills
+fönstret syns – första intrycket är allt.
+**Varför:** "Den laddar i evigheter" avskräcker. De flesta konkurrenter
+laddar allt vid start. **Insats: S** (delvis gjort: segno är redan lat).
+
+### 55. Storleksvarning före stora hämtningar
+"Paketet är 1,2 GB – fortsätt?" innan nedladdningen startar, med
+kvarvarande diskutrymme angivet.
+**Varför:** Användare på små SSD:ar vill veta innan, inte efter.
+Ingen konkurrent frågar. **Insats: S** (storleken finns i API:t).
+
+## Säkerhet & integritet
+
+### 56. Verifiera signaturer (minisign/cosign)
+Stöd för signera-releaser: kontrollera signaturen mot utvecklarens nyckel –
+hash räcker inte om kontot hackas.
+**Varför:** Användare efterfrågar "är den här binären verkligen från
+utvecklaren?". De flesta konkurrenter kollar bara hash. **Insats: M**.
+
+### 57. Krypterad `state.json` (valfritt)
+Appens databas kan krypteras med en nyckel i nyckelringen (DPAPI/Keychain) –
+skyddar apphistorik och sökvägar.
+**Varför:** Företag och integritetsmedvetna efterfrågar det. Ingen
+paketverktygskonkurrent krypterar sitt tillstånd. **Insats: M**.
+
+### 58. Synligt nätverksvakuum
+Alla utgående anrop loggas med URL, tid och svarskod – en vy "vad lämnade
+datorn?" som går att visa för en skeptiker.
+**Varför:** "Vad skickar appen iväg?" är den vanligaste säkerhetsfrågan.
+Konkurrenterna svarar med sekretesspolicy i stället för fakta. **Insats: S**
+(loggen finns redan).
+
+### 59. Barnlås med PIN per app
+Spärra appar bakom en PIN – kan inte hävas utan koden, även av den som
+sitter vid datorn.
+**Varför:** Föräldrar efterfrågar "mitt barn installerar allt möjligt".
+Winget kräver administratörsrättigheter – det är en mur i stället för ett
+skydd. **Insats: M**.
+
+### 60. GDPR-städning vid avinstallation
+Alternativ "radera även användardata (`storage/`)" när appen avinstalleras –
+med tydlig varning och backup först.
+**Varför:** "Jag vill bli av med allt" efterfrågas vid appbyte. De flesta
+konkurrenter lämnar kvar datamassor i smyg. **Insats: S**.
+
+## Användarupplevelse
+
+### 61. Globala genvägar
+Systemgenvägar som alltid fungerar: t.ex. `Ctrl+Shift+U` (sök uppdateringar),
+`Ctrl+Shift+S` (synka) – även när fönstret är minimerat.
+**Varför:** Tangentbordsanvändare efterfråkar det envist. CLI-hanterare
+kräver att du öppnar en terminal. **Insats: S**.
+
+### 62. Kompakt eller luftig layout
+Välj radtäthet: "tät" (fler rader per skärm) eller "luftig" (lättare att läsa) –
+sparas per användare.
+**Varför:** Vissa vill ha översikt, andra läsbarhet. Konkurrenternas tabeller
+har en fast storlek. **Insats: S** (QSS + radhöjd).
+
+### 63. Ångrahistorik
+De senaste fem åtgärderna (installation, uppdatering, borttag) är återbara
+med ett klick – inte bara den senaste.
+**Varför:** "Jag ångrade mig tre steg bakåt." Backuperna finns redan –
+här blir de en historik. **Insats: M**.
+
+### 64. Högerklick med kopiera
+Högerklicka en app: kopiera sökväg, versionsnummer, SHA-256-manifest eller
+release-länk till urklipp.
+**Varför:** Användare klistrar in saker i forum och supportärenden hela tiden.
+**Insats: S**.
+
+### 65. Egna kolumner
+Välj själv vilka kolumner som syns i katalogen (språk, storlek, installerad
+tid, senaste release …) – och i vilken ordning.
+**Varför:** "Jag vill bara se namn och status." Ingen konkurrent låter dig
+välja. **Insats: S**.
+
+## Katalog & information
+
+### 66. Releasehistorik med fakta
+Se alla versioner med datum, storlekar och ändringsnoteringar – utan att
+installera något.
+**Varför:** "Vad hände i 2.3.0?" Innan du uppdaterar vill du läsa.
+Konkurrenterna visar bara senaste. **Insats: S** (API:t har listan).
+
+### 67. Appanteckningar
+Dina egna noteringar per app: "kräver VPN", "används till fotoklubben",
+"vänta med uppdatering".
+**Varför:** Användare har kunskap som ingen katalog kan veta. Ingen
+konkurrent har ett fritextfält. **Insats: S**.
+
+### 68. RSS/Atom-flöde av releaser
+Ett läsbart flöde per konto med nya releaser – läs i din vanliga läsare
+eller i appen.
+**Varför:** "Jag vill följa mina appar utan att öppna appen."
+GitHub:s egna feeds är röriga. **Insats: S**.
+
+### 69. Felkodsguide i appen
+Klicka på en felkod i dialogen – en förklaring öppnas med vad koden betyder
+och vad du kan göra.
+**Varför:** Felkoderna (SYNK-001 m.fl.) är redan unika säljargument – men
+de måste gå att förstå. **Insats: S**.
+
+### 70. Säkerhetskopia till valfri molnmapp
+Peka ut en synkad mapp (OneDrive, Dropbox, Nextcloud) så speglas backuperna
+dit – din dator kan brinna och apparna är kvar.
+**Varför:** "Tappade allt när hårddisken dog." Konkurrenter litar på att
+du sköter dig. **Insats: S** (backuperna ligger redan i en mapp).
+
+## Integrationer & flöden
+
+### 71. Shell-integration
+Högerklick i Utforskaren på en appmapp: "Uppdatera med Repovakten",
+"Visa filrapport".
+**Varför:** Användare lever i filhanteraren. De flesta konkurrenter finns
+bara i terminalen. **Insats: M**.
+
+### 72. Notis vid nya releaser (e-post/push)
+Valfri avisering när en bevakad app får ny stabil release – e-post eller
+webhook.
+**Varför:** "Berätta när det är dags" efterfrågas av dem som inte öppnar
+appen varje dag. **Insats: M**.
+
+### 73. Bandbreddsbegränsning
+Begränsa nedladdningshastigheten (t.ex. 5 MB/s) eller pausa stora hämtningar
+– för dig som jobbar på samma uppkoppling.
+**Varför:** "Uppdateringen tog all bandbredd under mötet." Inga konkurrenter
+har ett hastighetstak i GUI:t. **Insats: M**.
+
+### 74. Återställningspunkt före massåtgärder
+Innan "Uppdatera allt" eller batchåtgärder: en gemensam återställningspunkt
+– ett klick rullar tillbaka hela gruppen.
+**Varför:** Massuppdateringar är riskabla. Användare vill ha ett skyddsnät,
+inte fem separata backuper att hålla reda på. **Insats: M**.
+
+### 75. Återanvänd nedladdade paket
+Cacha klara ZIP:ar lokalt (med hash-verifiering) – ominstallation och
+återställning går utan att hämta om allt.
+**Varför:** "Jag installera om datorn och fick ladda ner allt igen."
+Konkurrenter hämtar om allt vid varje tillfälle. **Insats: S**.
+
+## Rekommenderad ordning – del 3
+
+Snabba vinster först (**51, 55, 58, 64, 66, 69**), sedan det som märks i
+vardagen (**52, 61, 62, 65, 70**), och sist de stora lyften (**56, 57, 59,
+71, 74**). Allt är oberoende och kan levereras för sig.

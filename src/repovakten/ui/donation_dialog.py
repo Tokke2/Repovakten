@@ -35,10 +35,15 @@ _QR_QUIET = 4
 _QR_SCALE = 6  # pixlar per modul
 
 
-def _qr_pixmap(matrix: list[list[int]]) -> QPixmap:
-    """Rita QR-matrisen till en QPixmap med vit tyst zon."""
+def _qr_pixmap(matrix: list[list[int]], dpr: float = 1.0) -> QPixmap:
+    """Rita QR-matrisen till en QPixmap med vit tyst zon.
+
+    Renderas med skärmens pixeltäthet (``dpr``) och skalas ned logiskt –
+    då blir QR-koden skarp även på högupplösta/skalade skärmar.
+    """
     n = len(matrix)
-    side = (n + 2 * _QR_QUIET) * _QR_SCALE
+    scale = max(1, int(round(_QR_SCALE * dpr)))
+    side = (n + 2 * _QR_QUIET) * scale
     image = QImage(side, side, QImage.Format_RGB32)
     image.fill(QColor("white"))
     painter = QPainter(image)
@@ -48,13 +53,15 @@ def _qr_pixmap(matrix: list[list[int]]) -> QPixmap:
         for x, dark in enumerate(row):
             if dark:
                 painter.drawRect(
-                    (x + _QR_QUIET) * _QR_SCALE,
-                    (y + _QR_QUIET) * _QR_SCALE,
-                    _QR_SCALE,
-                    _QR_SCALE,
+                    (x + _QR_QUIET) * scale,
+                    (y + _QR_QUIET) * scale,
+                    scale,
+                    scale,
                 )
     painter.end()
-    return QPixmap.fromImage(image)
+    pixmap = QPixmap.fromImage(image)
+    pixmap.setDevicePixelRatio(scale / _QR_SCALE)  # samma logiska storlek, fler pixlar
+    return pixmap
 
 
 _CHIP_STYLE = """
@@ -348,7 +355,7 @@ class DonationDialog(QDialog):
             self._qr_label.setText(f"QR-koden kunde inte ritas.\n{exc}")
             return
         self._qr_label.setText("")
-        self._qr_label.setPixmap(_qr_pixmap(matrix))
+        self._qr_label.setPixmap(_qr_pixmap(matrix, self.devicePixelRatioF()))
 
     def _open_paypal(self) -> None:
         QDesktopServices.openUrl(QUrl(donation.paypal_url(self._amount)))

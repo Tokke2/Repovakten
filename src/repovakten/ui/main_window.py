@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
     QHBoxLayout,
+    QHeaderView,
     QInputDialog,
     QLabel,
     QMainWindow,
@@ -76,6 +77,7 @@ class MainWindow(QMainWindow):
         self._self_thread: QThread | None = None
         self._self_worker: object | None = None
         self._self_plan: object | None = None
+        self._prepared_temp: Path | None = None  # nedladdat paket – städas klart
 
         self.setWindowTitle("Repovakten")
         self._set_initial_geometry()  # fyll skärmbredden – sparat läge återställs
@@ -83,6 +85,7 @@ class MainWindow(QMainWindow):
 
         self._sync_timer = QTimer(self)
         self._sync_timer.setInterval(SYNC_INTERVAL_SECONDS * 1000)
+        self._sync_timer.setTimerType(Qt.CoarseTimer)  # energisnåla uppvaknanden
         self._sync_timer.timeout.connect(self.sync_now)
         self._sync_timer.start()
 
@@ -130,7 +133,12 @@ class MainWindow(QMainWindow):
         self._table.setSelectionMode(QTableWidget.SingleSelection)
         self._table.setEditTriggers(QTableWidget.NoEditTriggers)
         self._table.verticalHeader().setVisible(False)
-        self._table.horizontalHeader().setStretchLastSection(True)
+        # Tydliga kolumner: text klipps aldrig, appnamnet får resterande plats.
+        header = self._table.horizontalHeader()
+        header.setSectionResizeMode(QHeaderView.ResizeToContents)
+        header.setSectionResizeMode(0, QHeaderView.Stretch)
+        header.setStretchLastSection(False)
+        self._table.verticalHeader().setDefaultSectionSize(28)  # luftigare rader
         self._table.setAlternatingRowColors(True)
         self._table.setShowGrid(False)
         self._table.itemSelectionChanged.connect(self._update_action_buttons)
@@ -245,8 +253,10 @@ class MainWindow(QMainWindow):
 
     def _set_initial_geometry(self) -> None:
         """Sparat läge återställs – annars fylls skärmbredden med passande storlek."""
-        geometry = self._store.get_window_geometry()
         available = self.screen().availableGeometry()
+        # Går alltid att använda – men aldrig större än en liten skärm tillåter.
+        self.setMinimumSize(min(760, available.width()), min(500, available.height()))
+        geometry = self._store.get_window_geometry()
         if geometry is not None:
             x, y, width, height = geometry
             # Aldrig utanför skärmen – t.ex. om en extern skärm försvunnit.
@@ -472,24 +482,29 @@ class MainWindow(QMainWindow):
     def refresh(self) -> None:
         """Ladda om katalogen från lagret och rita om tabellen."""
         self._rows = build_catalog_rows(self._store)
-        self._table.setRowCount(len(self._rows))
-        for index, row in enumerate(self._rows):
-            values = [
-                row.repo.full_name,
-                row.repo.language or "–",
-                row.installed_version or "–",
-                row.latest_stable_tag or "–",
-                status_text(row.status),
-                install_allowed_text(row.install_allowed),
-            ]
-            for column, value in enumerate(values):
-                item = QTableWidgetItem(value)
-                item.setFlags(item.flags() & ~Qt.ItemIsEditable)
-                if column == 4:  # statuscellen färgas
-                    color = row_color(row.status)
-                    if color:
-                        item.setBackground(color)
-                self._table.setItem(index, column, item)
+        # En ommålning i stället för en per cell – snabbare och energisnålare.
+        self._table.setUpdatesEnabled(False)
+        try:
+            self._table.setRowCount(len(self._rows))
+            for index, row in enumerate(self._rows):
+                values = [
+                    row.repo.full_name,
+                    row.repo.language or "–",
+                    row.installed_version or "–",
+                    row.latest_stable_tag or "–",
+                    status_text(row.status),
+                    install_allowed_text(row.install_allowed),
+                ]
+                for column, value in enumerate(values):
+                    item = QTableWidgetItem(value)
+                    item.setFlags(item.flags() & ~Qt.ItemIsEditable)
+                    if column == 4:  # statuscellen färgas
+                        color = row_color(row.status)
+                        if color:
+                            item.setBackground(color)
+                    self._table.setItem(index, column, item)
+        finally:
+            self._table.setUpdatesEnabled(True)
 
         accounts = self._store.accounts()
         current = self._account_combo.currentText()
@@ -660,9 +675,11 @@ class MainWindow(QMainWindow):
         )
         accepted = dialog.exec() == dialog.Accepted
         if not accepted or not dialog.install_requested():
+            shutil.rmtree(prepared.temp_dir, ignore_errors=True)  # minne: städa nedladdningen
             self._status_label.setText("Avbrutet – inget ändrat.")
             return
 
+        self._prepared_temp = prepared.temp_dir
         self._set_busy(True, f"Installerar {prepared.tag}…")
         worker = InstallWorker(
             self._state_path,
@@ -676,6 +693,9 @@ class MainWindow(QMainWindow):
 
     def _on_install_finished(self, result) -> None:
         self._set_busy(False)
+        if self._prepared_temp is not None:
+            shutil.rmtree(self._prepared_temp, ignore_errors=True)  # paketet är använt
+            self._prepared_temp = None
         if isinstance(result, InstallationBlockedError):
             self._fail("Spärrad", str(result), applog.INSTALL_SPARRAD)
             self._status_label.setText("Installation avbruten – appen är spärrad.")
@@ -772,6 +792,8 @@ class MainWindow(QMainWindow):
         if callback is not None:
             worker._ui_callback = None
             callback(result)
+        if worker is self._worker:
+            self._worker = None  # släpp Python-referensen (minneshantering)
 
     def _set_busy(self, busy: bool, message: str | None = None) -> None:
         self._busy = busy

@@ -82,9 +82,14 @@ def main(argv: list[str] | None = None, *, start_minimized: bool = False) -> int
     app.setApplicationVersion(__version__)
 
     # Design: typsnittskedja per OS, tema (sparat val) och appikon.
+    platform = current_os()
     font = QFont()
-    font.setFamilies(font_families(current_os()))
+    font.setFamilies(font_families(platform))
     font.setPointSize(10)
+    if platform == "windows":
+        # Skarpare text: hinta glyferna mot pixelnätet i stället för att
+        # rendera mjukt (som blir grumligt på skalade skärmar).
+        font.setHintingPreference(QFont.HintingPreference.PreferFullHinting)
     app.setFont(font)
     store = Store()
     app.setStyleSheet(build_stylesheet(store.get_theme()))

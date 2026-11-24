@@ -8,7 +8,7 @@ på den här datorn, inte på något webbhotell.
 > SHA-256-filjämförelse, installation med backup och svenskt Qt-gränssnitt
 > (PySide6) är implementerade och testade (230 tester). Releasen uppdateras
 > automatiskt vid ny kod på branchen – versionsnumret höjs först när
-> användaren säger till. Se [IDEER.md](IDEER.md) för 50 förslag som gör
+> användaren säger till. Se [IDEER.md](IDEER.md) för 75 förslag som gör
 > Repovakten bättre än konkurrenterna.
 
 Namnet **Repovakten** valdes före Applotsen, Releasekollen, Paketvakten och
@@ -110,7 +110,14 @@ python3 -m venv .venv
     storlek och kommer ihåg sitt läge mellan starter. **Skarp rendering**
     på skalade och högupplösta skärmar (DPI-medvetet, ikoner i flera
     upplösningar) och alla dialoger anpassas efter skärmen så de alltid
-    syns helt.
+    syns helt. Tydligare kolumner (text klipps aldrig – appnamnet får
+    resterande plats), luftigare radhöjd och skarpare textrendering på
+    Windows. QR-koden renderas i skärmens pixeltäthet.
+11. **Snabbare och energisnålare**: tabellen målas om en gång per
+    uppdatering i stället för cell för cell, synktimern använder energisnåla
+    uppvaknanden, nedladdade paket städas undan direkt efter användning
+    (även vid avbrott) och bakgrundsarbetare släpps ur minnet när de är
+    klara.
 
 ## Säkerhet och garantier
 
