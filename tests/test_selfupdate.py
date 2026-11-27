@@ -150,10 +150,11 @@ def test_install_update_uppdaterar_med_backup(tmp_path):
     # Inga syskonfiler skapades bredvid paketet.
     assert not (tmp_path / "README.md").exists()
     assert not (tmp_path / "VERSION").exists()
-    # Backup med gamla filer.
-    assert result.backup_dir is not None
-    assert (result.backup_dir / "__init__.py").read_bytes() == b"v1"
-    assert (result.backup_dir / "gammal.py").read_bytes() == b"gammal"
+    # Hård regel: lyckad uppdatering – backupen tas bort (den innehöll bara
+    # gammal kod; användardata ligger utanför paketmappen).
+    assert result.backup_dir is None
+    backups = tmp_path / "backups"
+    assert not backups.exists() or not any(p.is_file() for p in backups.rglob("*"))
     # Installationsregistret ligger under det syntetiska ID:t.
     record = store.get_install(selfupdate.SELF_RECORD_ID)
     assert record is not None

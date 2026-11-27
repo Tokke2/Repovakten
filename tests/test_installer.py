@@ -200,8 +200,41 @@ def test_backup_skapar_kopia_av_tidigare_installation(tmp_path, store: Store):
         backup_root=tmp_path / "backups",
     )
     assert result.backup_dir is not None
-    assert (result.backup_dir / "app.exe").read_bytes() == b"gammal-binar"
+    # Lyckad uppdatering: gamla appkopior tas bort ur backupen …
+    assert not (result.backup_dir / "app.exe").exists()
+    # … men användardata bevaras alltid.
     assert (result.backup_dir / "storage" / "data.db").read_bytes() == b"ANVANDARDATA"
+
+
+def test_backup_tas_bort_helt_nar_ingen_anvandardata_finns(tmp_path, store: Store):
+    install_dir = seed_install(tmp_path, store, storage={})
+    archive = make_zip(tmp_path / "paket.zip", {"app.exe": b"ny"})
+    result = install_from_zip(
+        archive,
+        store=store,
+        repo_id=42,
+        tag="v1.3.0",
+        install_dir=install_dir,
+        backup_root=tmp_path / "backups",
+    )
+    assert result.backup_dir is None  # hela backupen försvann med de gamla filerna
+
+
+def test_install_zip_aterstaller_nar_verifieringen_misslyckas(tmp_path, store: Store, monkeypatch):
+    install_dir = seed_install(tmp_path, store)
+    archive = make_zip(tmp_path / "paket.zip", {"app.exe": b"ny"})
+    monkeypatch.setattr(installer, "sha256_file", lambda path: "fel-digest")
+    with pytest.raises(installer.VerificationError):
+        install_from_zip(
+            archive,
+            store=store,
+            repo_id=42,
+            tag="v1.3.0",
+            install_dir=install_dir,
+            backup_root=tmp_path / "backups",
+        )
+    # Rullat tillbaka – gamla filen finns kvar.
+    assert (install_dir / "app.exe").read_bytes() == b"gammal-binar"
 
 
 def test_sparrad_app_kan_inte_installeras(tmp_path, store: Store):
@@ -342,7 +375,7 @@ def test_backup_install_utan_installation(tmp_path):
 
 def test_uppdatering_med_rotkatalog_raderar_inte_filer(tmp_path, store: Store):
     """Uppdatering av en release med rotkatalog: bara ändrade filer rapporteras,
-    inga filer raderas och den gamla kopian sparas som backup."""
+    inga filer raderas och gamla appkopior städas bort efter lyckad uppdatering."""
     install_dir = tmp_path / "inst"
     backups = tmp_path / "backups"
     v1 = make_zip(
@@ -383,9 +416,8 @@ def test_uppdatering_med_rotkatalog_raderar_inte_filer(tmp_path, store: Store):
     assert (install_dir / "lib.py").read_bytes() == b"lib"
     assert (install_dir / "tillagg.py").read_bytes() == b"ny"
     assert r2.removed_files == []
-    # Den gamla versionen finns kvar som backup.
-    assert r2.backup_dir is not None
-    assert (r2.backup_dir / "app.exe").read_bytes() == b"gammal"
+    # Lyckad uppdatering: gamla appkopior tas bort ur backupen (hård regel).
+    assert r2.backup_dir is None
     assert r2.record.files == {
         "app.exe": sha(b"ny"),
         "lib.py": sha(b"lib"),

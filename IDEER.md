@@ -1,4 +1,4 @@
-# Repovakten – 50 förslag som gör den bättre än konkurrenterna
+# Repovakten – 100 förslag som gör den bättre än konkurrenterna
 
 Konkurrenterna (Winget, Scoop, Chocolatey, GitHub Desktop m.fl.) installerar
 *pålitligt* men visar aldrig *vad som faktiskt händer med filerna*. Repovaktens
@@ -555,3 +555,152 @@ Konkurrenter hämtar om allt vid varje tillfälle. **Insats: S**.
 Snabba vinster först (**51, 55, 58, 64, 66, 69**), sedan det som märks i
 vardagen (**52, 61, 62, 65, 70**), och sist de stora lyften (**56, 57, 59,
 71, 74**). Allt är oberoende och kan levereras för sig.
+
+---
+
+# Del 4 – 25 nya förslag: familj, smart katalog och vardagsintegrationer
+
+Fjärde skiftet – 25 nya förslag (76–100) som konkurrenterna saknar och
+användare efterfrågar. Samma format: **vad**, **varför**, **insats**.
+
+## Familj & delning
+
+### 76. Flera profiler på samma dator
+Varje person får sin egen appkatalog, favoriter och inställningar – byt
+profil vid start eller i menyn.
+**Varför:** Familjedatorer delas. Konkurrenterna är enapp-per-dator. **Insats: M**.
+
+### 77. Gästläge utan installationsrättigheter
+En profil som kan se katalogen och ladda ner men inte installera eller
+ändra spärrar.
+**Varför:** "Ungarna ska inte kunna installera vad som helst." **Insats: S**.
+
+### 78. Dela app-listor
+Exportera "mina appar" som en fil – importera på en annan dator och få
+samma uppsättning installerad (med filrapport per app).
+**Varför:** "Jag bytte dator" är vardag. Ingen konkurrent delar appuppsättningar. **Insats: M**.
+
+### 79. Kvartalsrapport
+En sammanställning per kvartal: vilka appar installerades, uppdaterades,
+togs bort – med kvitton som bilagor.
+**Varför:** "Vad hände egentligen det här kvartalet?" – föräldrar och
+företag. **Insats: S** (datat finns i logg och manifest).
+
+### 80. Lås inställningar med PIN
+Spärrar, installationsmapp och autouppdatering skyddas av en PIN-kod.
+**Varför:** Gemensam dator utan att inställningarna kan råka ändras. **Insats: M**.
+
+## Smartare katalog
+
+### 81. Rekommendationer
+"Baserat på dina appar" – föreslå liknande appar från dina bevakade
+konton (samma språk/kategori).
+**Varför:** Upptäckt av nya appar utan att jaga listor. **Insats: M**.
+
+### 82. Uppdateringstakt per app
+Lär dig varje apps releasrytm: "kommer ungefär var 14:e dag" – visa den
+som en liten mätare i katalogen.
+**Varför:** Förväntanshantering i stället för överraskningar. **Insats: S**.
+
+### 83. Uppdateringskalender
+När ändrades varje app senast? En kalendervy som visar aktivitet per dag.
+**Varför:** "När uppdaterades den?" – visuellt svar på en sekund. **Insats: S**.
+
+### 84. Startvy-filter
+Välj vad som visas vid start: "bara mina appar", "bara med uppdateringar"
+eller "allt" – sparat val.
+**Varför:** Snabbare start in i det du bryr dig om. **Insats: S**.
+
+### 85. Färgkodade etiketter
+Egna etiketter med färg (jobb, hobby, kritiskt) som syns direkt i tabellen.
+**Varför:** Färg är snabbare än text för översikt. **Insats: S**.
+
+## Installation & paket
+
+### 86. Installera i testmapp först
+Verifiera appen i en tillfällig testmapp (startfiler, hash, struktur) och
+flytta sedan på plats – misslyckas testet installeras inget.
+**Varför:** Ännu säkrare uppdateringar – allt kontrolleras innan det hamnar
+i riktiga appmappen. **Insats: M**.
+
+### 87. Omstartskrav vid kritiska uppdateringar
+Vissa uppdateringar kräver att appen startas om – markera det tydligt och
+erbjud "starta om appen nu" (med kontroll att appen inte kör).
+**Varför:** "Uppdateringen syns inte förrän jag startat om" förvirrar. **Insats: S**.
+
+### 88. Beroenden mellan appar
+Appen kan kräva en annan app: "App B fungerar bäst om App A finns" –
+kontrolleras vid installation.
+**Varför:** Verkliga appar hänger ihop. Ingen konkurrent vet det. **Insats: M**.
+
+### 89. Städa versionsmappar från andra hanterare
+Hitta och erbjuda rensning av gamla versionsmappar (t.ex. `App-1.2.3/`)
+som andra verktyg lämnat – alltid med förhandsvisning.
+**Varför:** "Mina appar-mappen är full av gamla versioner." **Insats: S**.
+
+### 90. Packa in egen installation
+Gör en befintlig mapp till ett uppdaterbart paket: skapa manifest med
+SHA-256, lägg till en ZIP-källa – och appen kan sedan uppdateras via
+vanliga flödet.
+**Varför:** Ta befintliga installationer under Repovaktens skydd. **Insats: M**.
+
+## Integrationer
+
+### 91. Kalenderpåminnelser (ICS)
+Exportera planerade uppdateringar till en kalender – påminnelse på telefon
+eller dator.
+**Varför:** "Påminn mig när det är dags" – i det verktyg du redan använder. **Insats: S**.
+
+### 92. Kör eget skript vid ny release
+Webhook-utlösare: när en bevakad app får ny release körs ditt kommando
+eller skript (frivilligt, loggas tydligt).
+**Varför:** Makare och utvecklare vill bygga vidare. **Insats: M**.
+
+### 93. Utvecklarens stödlänk per app
+Om repot har Ko-fi, Sponsorer eller liknande – visa det i detaljvyn så du
+kan stödja dem du använder.
+**Varför:** "Vill ge tillbaka men hittar inte länken." **Insats: S**.
+
+### 94. Översatta appbeskrivningar
+Apparnas beskrivningar översätts till svenska (visas som hjälptext,
+originalet finns kvar).
+**Varför:** Engelska README:er avskräcker delar av målgruppen. **Insats: M**.
+
+### 95. Exportera katalogen som HTML
+En snygg, fristående HTML-sida med dina appar, versioner och status –
+dela med familjen eller IT.
+**Varför:** "Visa vad som finns installerat" utan att lämna in datorn. **Insats: S**.
+
+## Support & kvalitet
+
+### 96. Självtest med en knapp
+Kör alla kontroller: lagring, nätverk, hash, skrivbehörigheter, loggar –
+en rapport med grönt eller rött per del.
+**Varför:** "Fungerar allt?" – ett svar i stället för gissningar. **Insats: M**.
+
+### 97. Prestandalogg
+Hur lång tid tar en synk, en nedladdning, en uppdatering? Loggas och kan
+visas – långsammare än vanligt upptäcks.
+**Varför:** "Det har blivit långsamt" – nu går det att se varför. **Insats: S**.
+
+### 98. Felsökningsläge
+Tillfällig extra-loggning vid ett problem – slå på i 30 minuter, återställ
+sedan automatiskt.
+**Varför:** Supportärenden löses snabbare med rätt logg utan att logga allt
+för alltid. **Insats: S**.
+
+### 99. "Uppdatera senare idag"
+Skjut upp en uppdatering till en vald tid (t.ex. efter lunch) – appen
+påminnar och kör då.
+**Varför:** "Inte nu, men ikväll" – kontroll över schemat. **Insats: S**.
+
+### 100. Manuell uppdateringskö
+Dra apparna i den ordning du vill att de ska uppdateras – kön körs sedan
+ett steg i taget.
+**Varför:** "Gör den stora sist" – prioriteter på riktigt. **Insats: S**.
+
+## Rekommenderad ordning – del 4
+
+Vardagsvinster först (**83, 84, 99, 85**), sedan familj och trygghet
+(**77, 78, 80**), och sist de stora lyften (**76, 86, 88, 90, 96**). Allt
+är oberoende och kan levereras för sig.

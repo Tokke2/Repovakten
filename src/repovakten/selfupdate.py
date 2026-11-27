@@ -16,6 +16,8 @@ rörs inte). ``__pycache__`` bevaras alltid.
 """
 from __future__ import annotations
 
+import shutil
+
 import tempfile
 import zipfile
 from dataclasses import dataclass
@@ -104,13 +106,16 @@ def install_update(
 ):
     """Uppdatera det körande paketet från release-ZIP:en.
 
-    Returnerar :class:`repovakten.installer.InstallResult` – backup,
-    manifest och rullning tillbaka sköts av den vanliga pipeline:n.
+    Returnerar :class:`repovakten.installer.InstallResult` – manifest och
+    rullning tillbaka sköts av den vanliga pipeline:n. **Lyckad uppdatering ⇒
+    backupen tas bort** (hård regel) – den innehåller bara gammal kod;
+    användardata ligger utanför paketmappen. Vid fel används backupen till
+    fullständig återställning.
     """
     pkg = Path(pkg_dir) if pkg_dir else package_dir()
     with tempfile.TemporaryDirectory(prefix="repovakten-själv-") as tmp:
         self_zip = build_self_zip(Path(zip_path), Path(tmp) / "repovakten-själv.zip")
-        return install_from_zip(
+        result = install_from_zip(
             self_zip,
             store=store,
             repo_id=SELF_RECORD_ID,
@@ -120,6 +125,10 @@ def install_update(
             backup_root=backup_root,
             preserved=list(_PRESERVED),
         )
+    if result.backup_dir is not None:
+        shutil.rmtree(result.backup_dir, ignore_errors=True)
+        result.backup_dir = None
+    return result
 
 
 @dataclass(frozen=True)

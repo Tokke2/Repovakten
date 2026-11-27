@@ -238,6 +238,83 @@ class Store:
             settings["window_geometry"] = list(value)
         self.save()
 
+    def get_profiles(self) -> list[dict]:
+        """Sparade profiler (namn, beskrivning, app-id:n, om 'rutan' ingår)."""
+        self.load()
+        assert self._data is not None
+        value = (self._data.get("settings") or {}).get("profiles")
+        profiles: list[dict] = []
+        for item in value if isinstance(value, list) else []:
+            if not isinstance(item, dict) or not isinstance(item.get("namn"), str):
+                continue
+            app_ids = [
+                int(i) for i in item.get("app_ids", []) if isinstance(i, int) and not isinstance(i, bool)
+            ]
+            profiles.append(
+                {
+                    "namn": item["namn"],
+                    "beskrivning": str(item.get("beskrivning", "")),
+                    "app_ids": app_ids,
+                    "ruta": bool(item.get("ruta", False)),
+                }
+            )
+        return profiles
+
+    def set_profiles(self, profiles: list[dict]) -> None:
+        """Spara profilerna (ersätter hela listan)."""
+        cleaned: list[dict] = []
+        for item in profiles:
+            if not isinstance(item, dict):
+                raise StoreError("Varje profil måste vara ett objekt.")
+            namn = item.get("namn")
+            if not isinstance(namn, str) or not namn.strip():
+                raise StoreError("Varje profil måste ha ett namn.")
+            app_ids = [
+                int(i) for i in item.get("app_ids", []) if isinstance(i, int) and not isinstance(i, bool)
+            ]
+            cleaned.append(
+                {
+                    "namn": namn.strip(),
+                    "beskrivning": str(item.get("beskrivning", "")),
+                    "app_ids": app_ids,
+                    "ruta": bool(item.get("ruta", False)),
+                }
+            )
+        self.load()
+        assert self._data is not None
+        self._data.setdefault("settings", {})["profiles"] = cleaned
+        self.save()
+
+    def get_app_profiles(self) -> dict[str, dict]:
+        """Appflaggor för profiler: ``{'<repo_id>': {'uses_profiles', 'har_ruta'}}``."""
+        self.load()
+        assert self._data is not None
+        value = (self._data.get("settings") or {}).get("app_profiles")
+        flags: dict[str, dict] = {}
+        for key, item in value.items() if isinstance(value, dict) else []:
+            if not isinstance(key, str) or not key.isdigit() or not isinstance(item, dict):
+                continue
+            flags[key] = {
+                "uses_profiles": bool(item.get("uses_profiles", False)),
+                "har_ruta": bool(item.get("har_ruta", False)),
+            }
+        return flags
+
+    def set_app_profiles(self, flags: dict[str, dict]) -> None:
+        """Spara appflaggor för profiler (ersätter hela kartan)."""
+        cleaned: dict[str, dict] = {}
+        for key, item in flags.items():
+            if not isinstance(key, str) or not key.isdigit() or not isinstance(item, dict):
+                raise StoreError("Appflaggor måste vara {'<repo_id>': {...}}.")
+            cleaned[key] = {
+                "uses_profiles": bool(item.get("uses_profiles", False)),
+                "har_ruta": bool(item.get("har_ruta", False)),
+            }
+        self.load()
+        assert self._data is not None
+        self._data.setdefault("settings", {})["app_profiles"] = cleaned
+        self.save()
+
     def _entries(self) -> dict:
         self.load()
         assert self._data is not None

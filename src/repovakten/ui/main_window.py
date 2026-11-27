@@ -9,6 +9,9 @@ trådar så gränssnittet aldrig fryser.
 from __future__ import annotations
 
 import shutil
+import subprocess
+import sys
+from datetime import datetime, time as clock_time, timedelta
 from pathlib import Path
 
 from PySide6.QtCore import QThread, QTimer, Qt, QUrl
@@ -43,6 +46,7 @@ from ..store import Store, default_state_path
 from ..sync import SYNC_INTERVAL_SECONDS
 from .dialogs import AppUpdatesDialog, AssetPickerDialog, FileReportDialog
 from .donation_dialog import DonationDialog
+from .settings_dialog import SettingsDialog
 from .status import install_allowed_text, row_color, status_text
 from .workers import (
     InstallWorker,
@@ -89,6 +93,14 @@ class MainWindow(QMainWindow):
         self._sync_timer.timeout.connect(self.sync_now)
         self._sync_timer.start()
 
+        # Auto-uppdatering 00:00 varje dag – om det finns något att uppdatera.
+        self._auto_mode = False
+        self._auto_queue: list = []
+        self._midnight_timer = QTimer(self)
+        self._midnight_timer.setTimerType(Qt.CoarseTimer)
+        self._midnight_timer.timeout.connect(self._auto_update_tick)
+        self._schedule_midnight()
+
         self.refresh()
         self._pending_startup_check = True  # uppdateringskontroll efter första synken
         self.sync_now()  # synk vid appstart
@@ -100,8 +112,8 @@ class MainWindow(QMainWindow):
         central = QWidget(self)
         self.setCentralWidget(central)
         layout = QVBoxLayout(central)
-        layout.setContentsMargins(16, 14, 16, 12)
-        layout.setSpacing(10)
+        layout.setContentsMargins(12, 10, 12, 8)  # kompakt – allt syns, minst scroll
+        layout.setSpacing(8)
 
         toolbar = QHBoxLayout()
         toolbar.setSpacing(8)
@@ -138,6 +150,8 @@ class MainWindow(QMainWindow):
         header.setSectionResizeMode(QHeaderView.ResizeToContents)
         header.setSectionResizeMode(0, QHeaderView.Stretch)
         header.setStretchLastSection(False)
+        header.setSectionsMovable(True)  # flytta kolumner – klicka och dra
+        self._table.setSortingEnabled(True)  # sortera genom att klicka på rubriken
         self._table.verticalHeader().setDefaultSectionSize(28)  # luftigare rader
         self._table.setAlternatingRowColors(True)
         self._table.setShowGrid(False)
@@ -208,6 +222,12 @@ class MainWindow(QMainWindow):
         self._theme_action.triggered.connect(self._toggle_theme)
         view_menu.addAction(self._theme_action)
 
+        settings_menu = menubar.addMenu("&Inställningar")
+        settings_action = QAction("Inställningar…", self)
+        settings_action.setIcon(icons.icon(self, "info"))
+        settings_action.triggered.connect(self.open_settings)
+        settings_menu.addAction(settings_action)
+
         help_menu = menubar.addMenu("&Hjälp")
         donate_action = QAction("&Stöd projektet… 💚", self)
         donate_action.triggered.connect(self.show_donation_dialog)
@@ -242,14 +262,18 @@ class MainWindow(QMainWindow):
 
     def _toggle_theme(self, checked: bool = False) -> None:
         """Växla mellan mörkt och ljust tema – valet sparas."""
-        name = "dark" if checked else "light"
+        self._apply_theme("dark" if checked else "light")
+
+    def _apply_theme(self, name: str) -> None:
+        """Byt tema direkt – används av menyn och inställningarna."""
         QApplication.instance().setStyleSheet(build_stylesheet(name))
         try:
             self._store.set_theme(name)
         except RepovaktenError as exc:
             self._fail("Tema", str(exc), applog.LAGRING_FEL, exc=exc)
             return
-        self._status_label.setText("Mörkt tema." if checked else "Ljust tema.")
+        self._theme_action.setChecked(name == "dark")
+        self._status_label.setText("Mörkt tema." if name == "dark" else "Ljust tema.")
 
     def _set_initial_geometry(self) -> None:
         """Sparat läge återställs – annars fylls skärmbredden med passande storlek."""
@@ -268,6 +292,14 @@ class MainWindow(QMainWindow):
             return
         width, height = default_window_size(available.width(), available.height())
         self.resize(width, height)
+        # Maxhöjd: kompensera för titelraden så hela skärmens höjd används.
+        try:
+            margins = self.frameMargins()
+            extra = margins.top() + margins.bottom()
+        except Exception:
+            extra = 0
+        if extra:
+            self.resize(width, max(240, height - extra))
         # Centrera på skärmen när inget sparat läge finns.
         frame = self.frameGeometry()
         frame.moveCenter(available.center())
@@ -331,6 +363,7 @@ class MainWindow(QMainWindow):
             )
             return
         applog.info(f"Skanning av {result.folder}: {result.summary_swedish()}")
+        applog.resolve_error(applog.SKANNING_FEL)  # felet är åtgärdat
         self.refresh()
         QMessageBox.information(self, "Sökning klar", result.summary_swedish())
         self._status_label.setText(f"Sökning klar i {result.folder}.")
@@ -445,18 +478,12 @@ class MainWindow(QMainWindow):
             self._discard_self_plan()
             return
         applog.info(f"Självuppdaterad till {result.tag}")
-        backup_text = (
-            f"\n\nTidigare kopia sparad i:\n{result.backup_dir}" if result.backup_dir else ""
-        )
-        QMessageBox.information(
-            self,
-            "Repovakten är uppdaterad",
-            f"Programfilerna är uppdaterade till {result.tag}.{backup_text}\n\n"
-            "Starta om Repovakten för att använda den nya koden.",
-        )
-        self._status_label.setText(f"Repovakten {result.tag} uppdaterad – starta om appen.")
+        applog.resolve_error(applog.UPPDATERA_FEL)  # fel är åtgärdat
+        applog.resolve_error(applog.UPPDATERA_SOK_FEL)
         self._discard_self_plan()
-        self._show_app_updates()  # kolla även installerade appar efter uppdateringar
+        # Automatisk omstart och start efter uppdateringen (hård regel).
+        self._status_label.setText(f"Repovakten {result.tag} uppdaterad – startar om…")
+        QTimer.singleShot(1500, self._restart_app)
 
     def _discard_self_plan(self) -> None:
         plan, self._self_plan = self._self_plan, None
@@ -477,6 +504,156 @@ class MainWindow(QMainWindow):
         if chosen is not None:
             self._install_row(chosen)
 
+    # ----------------------------------------------- 00:00 auto-uppdatering
+
+    def open_settings(self) -> None:
+        """Inställningar: Allmänt (tema), Profiler (endast profil-appar) och Loggar."""
+        dialog = SettingsDialog(
+            self,
+            self._store,
+            self._rows,
+            on_theme_change=self._apply_theme,
+        )
+        dialog.exec()
+
+    def _schedule_midnight(self) -> None:
+        """Tidpunkt för nästa 00:00 – energisnål grov timer."""
+        now = datetime.now()
+        midnight = datetime.combine(now.date() + timedelta(days=1), clock_time.min)
+        ms = max(60_000, int((midnight - now).total_seconds() * 1000))
+        self._midnight_timer.start(ms)
+
+    def _auto_update_tick(self) -> None:
+        """00:00: sök och installera uppdateringar automatiskt, starta sedan om."""
+        self._schedule_midnight()
+        if self._busy or self._auto_mode:
+            return  # försök igen nästa dygn
+        self._auto_mode = True
+        self._auto_queue = []
+        self._status_label.setText("Auto-uppdatering 00:00 – söker uppdateringar…")
+        self.sync_now()  # vid klart → _on_sync_finished → _auto_next
+
+    def _auto_next(self) -> None:
+        """Nästa steg: appuppdateringar i kön, sedan självuppdatering + omstart."""
+        if self._auto_queue:
+            self._auto_install_row(self._auto_queue.pop(0))
+            return
+        if self._self_thread is None:
+            worker = SelfCheckWorker(self._state_path, client_factory=self._client_factory)
+            self._start_worker(worker, self._on_auto_self_check, self_update=True)
+        else:
+            self._finish_auto("Auto-uppdatering klar – inga nya uppdateringar.")
+
+    def _auto_install_row(self, row) -> None:
+        """Installera en uppdatering utan dialog (00:00) – samma säkra flöde."""
+        entry = self._store.get_entry(row.repo.id)
+        stable = select_latest_stable(entry.releases) if entry else None
+        assets = installable_assets(stable) if stable else []
+        if not stable or not assets:
+            self._auto_next()
+            return
+        asset = rank_assets_for_platform(assets)[0].asset
+        self._set_busy(True, f"Auto-uppdaterar {row.repo.full_name}…")
+        worker = PrepareInstallWorker(
+            self._state_path,
+            repo_id=row.repo.id,
+            tag=stable.tag_name,
+            asset=asset,
+        )
+        self._start_worker(worker, lambda result: self._on_auto_prepare(result, row.repo.id))
+
+    def _on_auto_prepare(self, result, repo_id: int) -> None:
+        self._set_busy(False)
+        if isinstance(result, Exception):
+            applog.error(
+                applog.INSTALL_FORBEREDELSE_FEL,
+                f"Auto-uppdatering av repo {repo_id} misslyckades: {result}",
+                exc=result,
+            )
+            self._auto_next()
+            return
+        prepared: PreparedInstall = result
+        self._prepared_temp = prepared.temp_dir
+        self._set_busy(True, f"Installerar {prepared.tag}…")
+        worker = InstallWorker(
+            self._state_path,
+            zip_path=prepared.zip_path,
+            repo_id=prepared.repo_id,
+            tag=prepared.tag,
+            full_name=prepared.full_name,
+            install_dir=prepared.install_dir,
+        )
+        self._start_worker(worker, self._on_install_finished)
+
+    def _on_auto_self_check(self, result) -> None:
+        if isinstance(result, Exception):
+            applog.error(
+                applog.UPPDATERA_SOK_FEL,
+                f"Auto-uppdatering: kunde inte söka uppdatering: {result}",
+                exc=result,
+            )
+            self._finish_auto(f"Auto-uppdatering klar med fel: {result}")
+            return
+        plan = result
+        self._self_plan = plan
+        if not plan.has_changes:
+            self._discard_self_plan()
+            self._finish_auto("Auto-uppdatering klar – inga nya uppdateringar.")
+            return
+        self._status_label.setText(f"Auto-uppdaterar Repovakten till {plan.tag}…")
+        worker = SelfInstallWorker(self._state_path, zip_path=plan.zip_path, tag=plan.tag)
+        self._start_worker(worker, self._on_auto_self_install)
+
+    def _on_auto_self_install(self, result) -> None:
+        if isinstance(result, Exception):
+            applog.error(
+                applog.UPPDATERA_FEL,
+                f"Auto-uppdatering av Repovakten misslyckades: {result}",
+                exc=result,
+            )
+            self._discard_self_plan()
+            self._finish_auto(f"Auto-uppdateringen misslyckades: {result}")
+            return
+        applog.info(f"Självuppdaterad till {result.tag} (auto 00:00)")
+        self._discard_self_plan()
+        self._finish_auto(
+            f"Repovakten {result.tag} uppdaterad – startar om…", restart=True
+        )
+
+    def _finish_auto(self, message: str, *, restart: bool = False) -> None:
+        self._auto_mode = False
+        self._auto_queue = []
+        self._status_label.setText(message)
+        if restart:
+            QTimer.singleShot(1500, self._restart_app)
+
+    def _restart_app(self) -> None:
+        """Starta om Repovakten – ny process startas dold (inget terminalfönster)."""
+        command = [sys.executable, "-m", "repovakten"]
+        try:
+            if sys.platform.startswith("win"):
+                subprocess.Popen(
+                    command,
+                    creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NO_WINDOW,
+                    close_fds=True,
+                )
+            else:
+                subprocess.Popen(
+                    command,
+                    start_new_session=True,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+        except OSError as exc:
+            applog.warning(applog.ALLMANT_FEL, f"Kunde inte starta om automatiskt: {exc}")
+            self._status_label.setText(
+                "Starta om Repovakten manuellt för att använda den nya koden."
+            )
+            return
+        app = QApplication.instance()
+        if app is not None:
+            app.quit()
+
     # ------------------------------------------------------------- data
 
     def refresh(self) -> None:
@@ -484,6 +661,7 @@ class MainWindow(QMainWindow):
         self._rows = build_catalog_rows(self._store)
         # En ommålning i stället för en per cell – snabbare och energisnålare.
         self._table.setUpdatesEnabled(False)
+        self._table.setSortingEnabled(False)
         try:
             self._table.setRowCount(len(self._rows))
             for index, row in enumerate(self._rows):
@@ -504,6 +682,7 @@ class MainWindow(QMainWindow):
                             item.setBackground(color)
                     self._table.setItem(index, column, item)
         finally:
+            self._table.setSortingEnabled(True)
             self._table.setUpdatesEnabled(True)
 
         accounts = self._store.accounts()
@@ -591,8 +770,12 @@ class MainWindow(QMainWindow):
             self._status_label.setText(f"Synk misslyckades: {result}")
         else:
             applog.info(f"Synk klar: {result.summary_swedish()}")
+            applog.resolve_error(applog.SYNK_FEL)  # felet är åtgärdat
             self.refresh()
             self._status_label.setText(result.summary_swedish())
+        if self._auto_mode:
+            self._auto_next()
+            return
         if getattr(self, "_pending_startup_check", False):
             self._pending_startup_check = False
             self.check_self_update(auto=True)  # själv + installerade appar
@@ -700,6 +883,8 @@ class MainWindow(QMainWindow):
             self._fail("Spärrad", str(result), applog.INSTALL_SPARRAD)
             self._status_label.setText("Installation avbruten – appen är spärrad.")
             self.refresh()
+            if self._auto_mode:
+                self._auto_next()
             return
         if isinstance(result, Exception):
             self._fail(
@@ -710,11 +895,21 @@ class MainWindow(QMainWindow):
                 exc=result,
             )
             self._status_label.setText(f"Installation misslyckades: {result}")
+            if self._auto_mode:
+                self._auto_next()
             return
         applog.info(
             f"Installerad: {result.record.repo_full_name} {result.record.installed_tag}"
         )
+        applog.resolve_error(applog.INSTALL_FEL)  # fel är åtgärdat
+        applog.resolve_error(applog.INSTALL_FORBEREDELSE_FEL)
         self.refresh()
+        if self._auto_mode:
+            self._status_label.setText(
+                f"{result.record.repo_full_name} {result.record.installed_tag} uppdaterad (auto)."
+            )
+            self._auto_next()
+            return
         backup_text = f"\nTidigare kopia sparad i:\n{result.backup_dir}" if result.backup_dir else ""
         QMessageBox.information(
             self,

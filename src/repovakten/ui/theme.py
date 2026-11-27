@@ -68,9 +68,14 @@ def font_families(platform: str) -> list[str]:
 
 
 def default_window_size(screen_w: int, screen_h: int) -> tuple[int, int]:
-    """Fönsterstorlek som utnyttjar skärmbredden utan att överstiga skärmen."""
+    """Startstorlek: **maxhöjd** efter skärmen och en anpassad, läsbar bredd.
+
+    Höjden fyller skärmen (titelraden kompenseras i fönstret) så att allt
+    syns med minst möjlig scroll. Bredder är ~75 % av skärmen, aldrig större
+    än skärmen.
+    """
     width = min(max(800, int(screen_w * 0.75)), 1600, screen_w - 40)
-    height = min(max(520, int(screen_h * 0.75)), 1000, screen_h - 60)
+    height = screen_h  # maxhöjd – alltid så mycket yta skärmen erbjuder
     return width, height
 
 

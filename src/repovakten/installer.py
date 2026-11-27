@@ -7,14 +7,18 @@ Flöde i :func:`install_from_zip`:
    uppdatera en spärrad app.
 2. Paketet valideras i sin helhet (zip-slip, dubbletter, storlekstak) innan
    någon fil skapas eller skrivs över.
-3. Befintlig installation kopieras till en backup (bevaras – även efter lyckad
-   uppdatering) så att "den tidigare kopian sparas".
+3. Befintlig installation kopieras till en backup som skyddar tills
+   uppdateringen är verifierad.
 4. Filerna packas upp; **bevarade sökvägar (t.ex. ``storage/``) skrivs aldrig över**
    och kan aldrig raderas.
 5. Utgående filer (finns lokalt, inte i releasen, ej bevarade) tas bort först
    efter att de nya filerna ligger på plats.
-6. Installationsregistret skrivs om (manifest med SHA-256 per fil).
-7. Alla fel ⇒ fullständig återställning från backup.
+6. Det utpackade **verifieras mot paketets egna SHA-256-summor** – diskfel
+   eller filer som ändrats under utpackningen fångas och rullas tillbaka.
+7. Installationsregistret skrivs om (manifest med SHA-256 per fil).
+8. Alla fel ⇒ fullständig återställning från backup. **Lyckad uppdatering ⇒
+   gamla appkopior tas bort ur backupen** (användardata – ``storage/`` och
+   extra filer – bevaras alltid).
 
 Ingenting som packas upp körs någonsin automatiskt.
 """
@@ -34,10 +38,11 @@ from pathlib import Path
 from . import __version__
 from .blocking import assert_install_allowed
 from .compare import FileReport, compare_install
-from .errors import RepovaktenError, UnsafeArchiveError
+from .errors import RepovaktenError, UnsafeArchiveError, VerificationError
 from .hashing import (
     MAX_MEMBERS,
     MAX_UNCOMPRESSED_BYTES,
+    hash_zip,
     is_preserved,
     normalize_relpath,
     sha256_file,
@@ -268,6 +273,59 @@ def remove_outgoing(install_dir: Path, outgoing: list[str], preserved: list[str]
     return removed
 
 
+def verify_extracted(zip_path: Path, extracted: dict[str, str], preserved: list[str]) -> None:
+    """Verifiera att det utpackade matchar paketets egna SHA-256-summor.
+
+    Fångar diskfel, antivirusprogram som ändrar filer och halva skrivningar.
+    Vid avvikelse kastas :class:`VerificationError` – anroparen rullar då
+    tillbaka installationen.
+    """
+    expected = hash_zip(Path(zip_path), preserved)
+    bad = [rel for rel, digest in expected.items() if extracted.get(rel) != digest]
+    if bad:
+        raise VerificationError(
+            f"Verifiering efter utpackning misslyckades för {len(bad)} fil(er), t.ex. {bad[0]}"
+        )
+
+
+def prune_backup_after_success(backup: Path | None, app_files: set[str]) -> list[str]:
+    """Ta bort gamla appkopior från backupen efter lyckad uppdatering.
+
+    Endast filer som hör till appen (fanns i tidigare eller nytt manifest)
+    tas bort. **Användardata bevaras alltid** – ``storage/``, extra filer och
+    bevarade sökvägar ligger kvar. Om backupen då bara innehåller tomma
+    mappar tas hela mappen bort. Returnerar de borttagna sökvägarna.
+    """
+    if backup is None:
+        return []
+    backup = Path(backup)
+    if not backup.exists():
+        return []
+    removed: list[str] = []
+    for rel in sorted(app_files):
+        target = backup / rel
+        try:
+            if target.is_file() or target.is_symlink():
+                target.unlink()
+                removed.append(rel)
+        except OSError:
+            continue
+        parent = target.parent
+        while parent != backup and backup in parent.parents:
+            try:
+                parent.rmdir()
+            except OSError:
+                break
+            parent = parent.parent
+    try:
+        remaining = [p for p in backup.rglob("*") if p.is_file() or p.is_symlink()]
+        if not remaining:
+            shutil.rmtree(backup, ignore_errors=True)
+    except OSError:
+        pass
+    return removed
+
+
 # ------------------------------------------------------------- installation
 
 @dataclass
@@ -327,6 +385,8 @@ def install_from_zip(
         removed = remove_outgoing(target_dir, outgoing, preserved)
 
         files = {rel: sha256_file(target_dir / rel) for rel, _ in members}
+        # 6. Säkerhet: verifiera det utpackade mot paketets egna SHA-256-summor.
+        verify_extracted(zip_path, files, preserved)
         now = utcnow_iso()
         record = InstallRecord(
             repo_id=int(repo_id),
@@ -342,6 +402,13 @@ def install_from_zip(
     except Exception:
         _rollback(target_dir, backup, existed_before)
         raise
+
+    # 8. Lyckad och verifierad uppdatering: gamla appkopior tas bort ur
+    #    backupen (användardata bevaras alltid – se prune_backup_after_success).
+    app_files = set(files) | set(manifest or {})
+    prune_backup_after_success(backup, app_files)
+    if backup is not None and not backup.exists():
+        backup = None
 
     return InstallResult(
         repo_id=int(repo_id),

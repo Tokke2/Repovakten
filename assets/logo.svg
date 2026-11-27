@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Repovakten – logotyp, vektor för tryck och profil.
+  Redigerbar: varje del har egen id (bakgrund, skold, bock).
+  Färger: accent #4c8dff, vit #ffffff, mörk kant #2c5fcc.
+  Används överallt (fönster, dokumentation, tryck) och ritas om
+  upplöst i appen via QPainter – samma former, alltid skarpt.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Repovakten">
+  <title>Repovakten</title>
+
+  <!-- Bakgrund: rundad ruta i accentfärg -->
+  <g id="bakgrund">
+    <rect x="8" y="8" width="240" height="240" rx="56" ry="56" fill="#4c8dff"/>
+    <rect x="8" y="8" width="240" height="240" rx="56" ry="56" fill="none" stroke="#2c5fcc" stroke-width="4"/>
+  </g>
+
+  <!-- Sköld: vit kontur med avrundad botten -->
+  <g id="skold">
+    <path d="M 128 48
+             L 200 76
+             L 200 132
+             C 200 176, 168 204, 128 220
+             C 88 204, 56 176, 56 132
+             L 56 76 Z"
+          fill="none" stroke="#ffffff" stroke-width="12"
+          stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+
+  <!-- Bock: vit check-mark i skölden -->
+  <g id="bock">
+    <path d="M 92 132 L 120 160 L 168 100"
+          fill="none" stroke="#ffffff" stroke-width="18"
+          stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+</svg>

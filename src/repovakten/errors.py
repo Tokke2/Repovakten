@@ -62,5 +62,9 @@ class UnsafeArchiveError(RepovaktenError):
     """ZIP-paketet är osäkert eller ogiltigt och får därför inte användas."""
 
 
+class VerificationError(RepovaktenError):
+    """Verifiering efter utpackning misslyckades – filerna matchar inte paketet."""
+
+
 class VersionParseError(RepovaktenError, ValueError):
     """Versionstaggen kunde inte tolkas."""

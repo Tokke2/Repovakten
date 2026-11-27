@@ -1,9 +1,17 @@
 """Avancerad loggning med felkoder för Repovakten.
 
-Loggen ligger i en egen mapp i appmappen: ``<appmapp>/logs/repovakten.log``
-(roteras, 4 × 1 MB). Varje fel får en stabil **felkod** (t.ex. ``SYNK-001``)
-som både skrivs till loggen och visas för användaren – då går fel att
-rapportera exakt, utan att känna till tekniska detaljer.
+Loggmappen ligger i appmappen: ``<appmapp>/logs/`` och innehåller
+
+- ``repovakten.log`` – den kompletta app-loggen (roteras, 4 × 1 MB),
+- ``fel.log`` – **endast aktiva fel** (felkod + meddelande). När ett fel är
+  åtgärdat tas det bort ur filen (automatiskt via :func:`resolve_error`
+  eller manuellt i Inställningar → Loggar),
+- ``arkiv/`` – gårdagens loggar arkiveras hit med datum i filnamnet och
+  raderas automatiskt efter **7 dagar**.
+
+Varje fel får en stabil **felkod** (t.ex. ``SYNK-001``) som både skrivs till
+loggen och visas för användaren – då går fel att rapportera exakt, utan att
+känna till tekniska detaljer.
 
 Modulen är Qt-fri och kraschar aldrig appen: om appmappen inte går att
 skriva i används ``~/.repovakten/logs`` i stället. Sessionen börjar med en
@@ -13,7 +21,9 @@ from __future__ import annotations
 
 import logging
 import os
+import shutil
 import sys
+from datetime import datetime, timedelta
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
@@ -54,6 +64,9 @@ CODES = (
 # ------------------------------------------------------------ konfiguration
 
 LOG_FILENAME = "repovakten.log"
+ERROR_LOG_FILENAME = "fel.log"
+ARCHIVE_DIRNAME = "arkiv"
+ARCHIVE_MAX_DAYS = 7
 _LOGGER_NAME = "repovakten"
 _MAX_BYTES = 1_000_000
 _BACKUP_COUNT = 3
@@ -133,6 +146,10 @@ def setup(*, root: Path | None = None, level: int = logging.INFO) -> Path:
     logger.setLevel(level)
     logger.propagate = False
     _configured = directory
+    try:
+        archive_old_logs(root=root)
+    except Exception:  # loggning ska aldrig krascha appen
+        pass
     session()
     return directory
 
@@ -163,6 +180,10 @@ def _logger() -> logging.Logger:
 def error(code: str, message: str, *, exc: BaseException | None = None) -> str:
     """Logga ett fel med felkod och eventuellt undantag. Returnerar koden."""
     _logger().error("%s", message, extra={"code": code}, exc_info=exc)
+    try:
+        _record_active_error(code, message)
+    except Exception:
+        pass  # fel-loggen får aldrig krascha appen
     return code
 
 
@@ -175,3 +196,140 @@ def warning(code: str, message: str) -> str:
 def info(message: str) -> None:
     """Logga en händelse (ingen felkod)."""
     _logger().info("%s", message)
+
+
+# ---------------------------------------------------------- arkiv & fel-logg
+
+def _current_dir() -> Path:
+    """Den katalog som loggningen faktiskt använder (utan att konfigurera om)."""
+    if _configured is not None:
+        return _configured
+    return log_dir()
+
+
+def archive_old_logs(root: Path | None = None) -> list[Path]:
+    """Arkivera gårdagens loggar och radera arkiv äldre än 7 dagar.
+
+    Loggfiler med datum *före idag* (efter filens ändringstid) flyttas till
+    ``arkiv/repovakten-YYYY-MM-DD.log``. Arkiv som är äldre än
+    ``ARCHIVE_MAX_DAYS`` dagar raderas. Returnerar de flyttade filerna.
+    """
+    directory = log_dir(root)
+    moved: list[Path] = []
+    if not directory.is_dir():
+        return moved
+    archive_dir = directory / ARCHIVE_DIRNAME
+    today = datetime.now().date()
+
+    for path in sorted(directory.glob(f"{LOG_FILENAME}*")):
+        if not path.is_file() or path.name.startswith(ERROR_LOG_FILENAME):
+            continue
+        try:
+            file_date = datetime.fromtimestamp(path.stat().st_mtime).date()
+        except OSError:
+            continue
+        if file_date >= today:
+            continue  # dagens logg – ligger kvar
+        try:
+            archive_dir.mkdir(parents=True, exist_ok=True)
+            dest = archive_dir / f"{LOG_FILENAME.removesuffix('.log')}-{file_date.isoformat()}.log"
+            if dest.exists():  # flera rotationer samma dag – slå ihop
+                with dest.open("ab") as out, path.open("rb") as src:
+                    out.write(src.read())
+                path.unlink()
+            else:
+                shutil.move(str(path), str(dest))
+            moved.append(dest)
+        except OSError:
+            continue
+
+    # Radera arkiv äldre än 7 dagar (namnet bär datumet).
+    if archive_dir.is_dir():
+        for path in archive_dir.glob("*.log"):
+            file_date = None
+            stem = path.stem  # t.ex. repovakten-2026-11-17
+            if len(stem) >= 10:
+                try:
+                    file_date = datetime.fromisoformat(stem[-10:]).date()
+                except ValueError:
+                    file_date = None
+            if file_date is None:
+                try:
+                    file_date = datetime.fromtimestamp(path.stat().st_mtime).date()
+                except OSError:
+                    continue
+            if today - file_date > timedelta(days=ARCHIVE_MAX_DAYS):
+                try:
+                    path.unlink()
+                except OSError:
+                    continue
+    return moved
+
+
+def error_log_path(root: Path | None = None) -> Path:
+    """Sökvägen till fel-loggen (aktiva fel)."""
+    directory = _current_dir() if root is None else log_dir(root)
+    return directory / ERROR_LOG_FILENAME
+
+
+def _write_error_log(lines: list[str]) -> None:
+    path = error_log_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    text = "".join(line + "\n" for line in lines)
+    tmp.write_text(text, encoding="utf-8")
+    tmp.replace(path)
+
+
+def _record_active_error(code: str, message: str) -> None:
+    """Lägg till (eller uppdatera) felet i fel-loggen – samma kod en gång."""
+    entries = [e for e in active_errors() if e["code"] != code]
+    entries.append(
+        {
+            "time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "code": code,
+            "message": message,
+        }
+    )
+    _write_error_log([_format_error_entry(e) for e in entries])
+
+
+def _format_error_entry(entry: dict) -> str:
+    return f"{entry['time']} [{entry['code']}] {entry['message']}"
+
+
+def active_errors() -> list[dict]:
+    """Alla aktiva fel i fel-loggen som dictar ``time/code/message``."""
+    path = error_log_path()
+    if not path.is_file():
+        return []
+    entries: list[dict] = []
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = line.strip()
+        if len(line) < 20 or line[19] != " " or not line.startswith("20"):
+            continue
+        try:
+            stamp, rest = line[:19], line[20:]
+            code, message = rest.split("] ", 1)
+            code = code.lstrip("[")
+        except ValueError:
+            continue
+        entries.append({"time": stamp, "code": code, "message": message})
+    return entries
+
+
+def resolve_error(code: str) -> int:
+    """Ta bort ett fel ur fel-loggen (felet är åtgärdat). Returnerar antalet."""
+    entries = [e for e in active_errors() if e["code"] != code]
+    removed = len(active_errors()) - len(entries)
+    if removed:
+        _write_error_log([_format_error_entry(e) for e in entries])
+    return removed
+
+
+def clear_errors() -> int:
+    """Töm fel-loggen – alla fel anses åtgärdade. Returnerar antalet."""
+    entries = active_errors()
+    if entries:
+        _write_error_log([])
+    return len(entries)

@@ -22,8 +22,14 @@ DIST = ROOT / "dist"
 
 BAT = """@echo off
 rem Starta Repovakten (kräver Python 3.11+ och PySide6).
+rem pythonw + /MIN: inget terminalfönster visas – varken vid start eller skanning.
 set PYTHONPATH=%~dp0
-python -m repovakten %*
+where pythonw >nul 2>nul
+if %errorlevel%==0 (
+  start "" /MIN pythonw -m repovakten %*
+) else (
+  start "" /MIN python -m repovakten %*
+)
 """
 
 SH = """#!/bin/sh

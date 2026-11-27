@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
 
 from .. import donation
 from ..errors import RepovaktenError
+from . import icons
 from .theme import fit_to_screen
 
 # Tyst zon runt QR-koden (QR-standarden kräver minst 4 moduler).
@@ -124,9 +125,17 @@ class DonationDialog(QDialog):
         container = QWidget()
         layout = QVBoxLayout(container)
 
+        title_row = QHBoxLayout()
+        logo = QLabel(self)
+        logo_pixmap = icons.app_icon().pixmap(48, 48)
+        logo_pixmap.setDevicePixelRatio(self.devicePixelRatioF())
+        logo.setPixmap(logo_pixmap)
         title = QLabel("💚 Stöd Repovakten")
         title.setFont(_bold(16))
-        layout.addWidget(title)
+        title_row.addWidget(logo)
+        title_row.addWidget(title)
+        title_row.addStretch(1)
+        layout.addLayout(title_row)
 
         intro = QLabel(
             "<b>Repovakten</b> är en installationshanterare för GitHub-appar – gratis, "

@@ -1,14 +1,16 @@
 # Repovakten
 
+<img src="assets/logo.svg" alt="Repovakten – logotyp" width="112">
+
 **Installationshanterare för GitHub-appar** – en fristående skrivbordsapp
 med svenskt gränssnitt för Windows, macOS och Linux. Den installerar appar
 på den här datorn, inte på något webbhotell.
 
 > **Status: v0.0.1 – första releasen.** Katalog, synk, spärrar, releaseurval,
 > SHA-256-filjämförelse, installation med backup och svenskt Qt-gränssnitt
-> (PySide6) är implementerade och testade (230 tester). Releasen uppdateras
+> (PySide6) är implementerade och testade (237 tester). Releasen uppdateras
 > automatiskt vid ny kod på branchen – versionsnumret höjs först när
-> användaren säger till. Se [IDEER.md](IDEER.md) för 75 förslag som gör
+> användaren säger till. Se [IDEER.md](IDEER.md) för 100 förslag som gör
 > Repovakten bättre än konkurrenterna.
 
 Namnet **Repovakten** valdes före Applotsen, Releasekollen, Paketvakten och
@@ -118,6 +120,27 @@ python3 -m venv .venv
     uppvaknanden, nedladdade paket städas undan direkt efter användning
     (även vid avbrott) och bakgrundsarbetare släpps ur minnet när de är
     klara.
+12. **Auto-uppdatering 00:00** varje dag om det finns något att uppdatera –
+    appuppdateringar och självuppdatering installeras automatiskt (samma
+    säkra flöde med filrapport och verifiering) och appen startar om och
+    upp igen när allt är klart.
+13. **Säkrare uppdateringar**: paketet hash-verifieras, de utpackade
+    filerna verifieras mot paketets egna SHA-256-summor och backup/rollback
+    skyddar vid fel – när uppdateringen lyckats städas gamla appkopior bort
+    (användardata bevaras alltid).
+14. **Avancerad loggning**: komplett app-logg (`repovakten.log`) plus en
+    fel-logg (`fel.log`) med **endast aktiva fel** – åtgärdade fel tas bort
+    (automatiskt eller via Inställningar → Loggar). Gårdagens loggar
+    arkiveras och raderas efter 7 dagar.
+15. **Inställningar** (Allmänt / Profiler / Loggar): tema, profiler för de
+    appar som använder profiler – med valet **Ruta** (från
+    projektskaparen i ttk-versionen) endast för appar som hade det – och
+    loggvy med rensning.
+16. **Logotyp överallt** (`assets/logo.svg` – redigerbar vektor för tryck)
+    och nya ikoner i samma formspråk. Tabellen har sorterbara,
+    flyttbara kolumner och fönstret startar i **maxhöjd** med anpassad
+    bredd – allt synligt, minst möjlig scroll. Inga terminalfönster:
+    processer startas alltid dolda.
 
 ## Säkerhet och garantier
 

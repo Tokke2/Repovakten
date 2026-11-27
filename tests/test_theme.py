@@ -76,11 +76,11 @@ def test_typsnittskedjor_slutar_i_sans_serif():
 @pytest.mark.parametrize(
     "skarm, forvantat",
     [
-        ((2560, 1440), (1600, 1000)),  # stor skärm – rimlig maxstorlek
-        ((1920, 1080), (1440, 810)),  # vanlig skärm – 75 %
-        ((3840, 2160), (1600, 1000)),  # 4K – inte helskärm
-        ((1024, 600), (800, 520)),  # liten – minimum, får plats
-        ((800, 480), (760, 420)),  # mycket litet – aldrig större än skärmen
+        ((2560, 1440), (1600, 1440)),  # stor skärm – maxhöjd, rimlig maxbredd
+        ((1920, 1080), (1440, 1080)),  # vanlig skärm – 75 % bredd, full höjd
+        ((3840, 2160), (1600, 2160)),  # 4K – maxhöjd, capped bredd
+        ((1024, 600), (800, 600)),  # liten – minimumsbredd, full höjd
+        ((800, 480), (760, 480)),  # mycket litet – aldrig större än skärmen
     ],
 )
 def test_fonsterstorlek_foljer_skarmen(skarm, forvantat):
@@ -118,3 +118,22 @@ def test_fonstergeometri_sparas_i_store(tmp_path):
     assert store.get_window_geometry() is None
     with pytest.raises(StoreError):
         store.set_window_geometry([1, 2, 3])  # fel antal värden
+
+
+def test_store_profiler_och_appflaggor(tmp_path):
+    store = Store(tmp_path / "state.json")
+    assert store.get_profiles() == []
+    store.set_profiles(
+        [{"namn": "Standard", "beskrivning": "vardag", "app_ids": [1, 2], "ruta": True}]
+    )
+    assert store.get_profiles() == [
+        {"namn": "Standard", "beskrivning": "vardag", "app_ids": [1, 2], "ruta": True}
+    ]
+    with pytest.raises(StoreError):
+        store.set_profiles([{"namn": "   "}])  # profil utan namn
+
+    assert store.get_app_profiles() == {}
+    store.set_app_profiles({"42": {"uses_profiles": True, "har_ruta": True}})
+    assert store.get_app_profiles() == {"42": {"uses_profiles": True, "har_ruta": True}}
+    with pytest.raises(StoreError):
+        store.set_app_profiles({"inte-ett-tal": {"uses_profiles": True}})

@@ -109,3 +109,59 @@ def test_felkoder_har_ratt_format():
 
     for code in applog.CODES:
         assert re.fullmatch(r"[A-ZÅÄÖ]+-\d{3}", code), code
+
+
+# ------------------------------------------------- arkiv & fel-logg
+
+def test_arkiverar_gardagens_logg_och_rensar_aldre_an_sju_dagar(tmp_path, fresh_log):
+    import os
+    from datetime import datetime, timedelta
+
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    old_log = logs / "repovakten.log"
+    old_log.write_text("gammal logg", encoding="utf-8")
+    yesterday = datetime.now() - timedelta(days=1)
+    os.utime(old_log, (yesterday.timestamp(), yesterday.timestamp()))
+
+    arkiv = logs / "arkiv"
+    arkiv.mkdir()
+    ancient = arkiv / "repovakten-2000-01-01.log"
+    ancient.write_text("uråldrig", encoding="utf-8")
+
+    moved = applog.archive_old_logs(root=tmp_path)
+
+    assert not old_log.exists()  # gårdagens logg arkiverad
+    assert (arkiv / f"repovakten-{yesterday.date().isoformat()}.log").exists()
+    assert not ancient.exists()  # äldre än 7 dagar – raderad
+    assert moved
+
+
+def test_dagens_logg_arkiveras_inte(tmp_path, fresh_log):
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    today_log = logs / "repovakten.log"
+    today_log.write_text("idag", encoding="utf-8")
+    applog.archive_old_logs(root=tmp_path)
+    assert today_log.exists()
+
+
+def test_fel_logg_haller_aktiva_och_resolve_tar_bort(tmp_path, fresh_log):
+    applog.setup(root=tmp_path)
+    applog.error("SYNK-001", "Synk felade")
+    applog.error("INSTALL-002", "Installeringen felade")
+    aktiva = applog.active_errors()
+    assert [e["code"] for e in aktiva] == ["SYNK-001", "INSTALL-002"]
+    assert applog.resolve_error("SYNK-001") == 1  # felet är åtgärdat
+    assert [e["code"] for e in applog.active_errors()] == ["INSTALL-002"]
+    assert applog.clear_errors() == 1
+    assert applog.active_errors() == []
+
+
+def test_fel_logg_uppdaterar_samma_kod(tmp_path, fresh_log):
+    applog.setup(root=tmp_path)
+    applog.error("SYNK-001", "första gången")
+    applog.error("SYNK-001", "andra gången")
+    aktiva = applog.active_errors()
+    assert len(aktiva) == 1
+    assert aktiva[0]["message"] == "andra gången"
